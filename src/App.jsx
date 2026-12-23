@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLibrary, combineData, today } from './store.js';
+import Login, { USER_KEY } from './Login.jsx';
 import Settings from './Settings.jsx';
 import Lock, { PIN_KEY } from './Lock.jsx';
 
@@ -51,6 +52,9 @@ export default function App() {
     root.dataset.theme = data.theme;
     root.style.setProperty('--acc', data.accent);
   }, [data.theme, data.accent]);
+  const [user, setUser] = useState(() => localStorage.getItem(USER_KEY));
+  const signOut = () => { localStorage.removeItem(USER_KEY); setUser(null); };
+  if (!user) return <Login onLogin={setUser} />;
   if (locked) return <Lock onOpen={() => setLocked(false)} />;
 
   if (editing) return <main><Editor types={data.types} units={data.units} book={editing} onClose={() => setEditing(null)}
@@ -77,7 +81,7 @@ export default function App() {
       {STATUS.map(s => <p key={s} className="stat"><span>{s}</span><b>{books.filter(b => b.status === s).length}</b></p>)}
       <h2>By type</h2>{[...new Set(books.map(b => b.type))].map(t => <p key={t} className="stat"><span>{t}</span><b>{books.filter(b => b.type === t).length}</b></p>)}
     </>}
-    {tab === 'Settings' && <Settings data={data} set={set} restore={o => setData(d => combineData(d, o))}
+    {tab === 'Settings' && <Settings user={user} signOut={signOut} data={data} set={set} restore={o => setData(d => combineData(d, o))}
       combine={remote => { const merged = combineData(data, remote); setData(d => combineData(d, remote)); return merged; }} />}
     <nav>{['Library', 'Stats', 'Settings'].map(t => <button key={t} aria-current={t === tab} onClick={() => setTab(t)}>{t}</button>)}</nav>
   </main>;

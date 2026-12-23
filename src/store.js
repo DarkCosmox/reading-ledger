@@ -9,7 +9,7 @@ export function merge(books, list) {
   return out;
 }
 
-const DEFAULTS = { books: {}, goal: 12, theme: 'system', accent: '#0f6b62', settingsAt: 0,
+const DEFAULTS = { books: {}, goal: 12, theme: 'system', accent: '#3b5bb5', settingsAt: 0,
   types: ['Book', 'Technical', 'Web novel', 'Light novel', 'Self development', 'Manga', 'Manhwa', 'Comic', 'Fan fiction', 'Poetry', 'Biography', 'Research paper', 'Article', 'Audiobook'],
   units: ['pages', 'chapters', 'volumes', 'issues', 'minutes', '%'] };
 

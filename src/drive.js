@@ -1,13 +1,13 @@
 import { GOOGLE_CLIENT_ID } from './config.js';
 const NAME = 'reading-ledger-backup.json';
 
-function signIn() {
+export function signIn(scope = 'https://www.googleapis.com/auth/drive.file') {
   return new Promise((ok, fail) => {
     if (!GOOGLE_CLIENT_ID) return fail(new Error('Add your Google client ID in src/config.js.'));
     if (!window.google) return fail(new Error('Google did not load. Check your connection.'));
     google.accounts.oauth2.initTokenClient({
       client_id: GOOGLE_CLIENT_ID,
-      scope: 'https://www.googleapis.com/auth/drive.file',
+      scope,
       callback: r => r.access_token ? ok(r.access_token) : fail(new Error('Sign-in was not completed.')),
       error_callback: () => fail(new Error('Sign-in window was closed or blocked.')),
     }).requestAccessToken();

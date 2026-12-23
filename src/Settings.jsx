@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { today } from './store.js';
 import { driveSync } from './drive.js';
+import Install from './Install.jsx';
 import { PIN_KEY, hashPin } from './Lock.jsx';
-const ACCENTS = ['#0f6b62', '#3b5bb5', '#8a3f8f', '#a8481f', '#b3364f'];
+const ACCENTS = ['#3b5bb5', '#0f6b62', '#8a3f8f', '#a8481f', '#b3364f'];
 
 function ListEditor({ label, items, onChange }) {
   const [text, setText] = useState('');
@@ -13,7 +14,7 @@ function ListEditor({ label, items, onChange }) {
     </form></section>;
 }
 
-export default function Settings({ data, set, combine, restore }) {
+export default function Settings({ user, signOut, data, set, combine, restore }) {
   const [msg, say] = useState('');
   const [pin, setPin] = useState('');
   const download = (name, text) => {
@@ -28,6 +29,8 @@ export default function Settings({ data, set, combine, restore }) {
   };
   return <>
     <p role="status">{msg}</p>
+    <section><h2>Account</h2><p>{user}</p><button onClick={signOut}>Sign out</button></section>
+    <Install />
     <section><h2>Google Drive backup</h2>
       <button className="main" onClick={() => { say('Connecting…'); driveSync(combine).then(() => say('Backed up and synced at ' + new Date().toLocaleTimeString()), e => say(e.message)); }}>Sign in and sync</button></section>
     <section><h2>Appearance</h2>
@@ -40,8 +43,13 @@ export default function Settings({ data, set, combine, restore }) {
       <input type="password" inputMode="numeric" placeholder="New PIN, 4 or more digits" aria-label="New PIN" value={pin} onChange={e => setPin(e.target.value)} />
       <button onClick={async () => { if (!/^\d{4,}$/.test(pin)) return say('Use at least 4 digits.'); localStorage.setItem(PIN_KEY, await hashPin(pin)); setPin(''); say('PIN set. It applies next time you open the app.'); }}>Set PIN</button>
       <button onClick={() => { localStorage.removeItem(PIN_KEY); say('PIN removed.'); }}>Remove PIN</button></section>
-    <section><h2>Files</h2>
-      <button onClick={() => download(`reading-backup-${today()}.json`, JSON.stringify(data))}>Download backup</button><button onClick={csv}>Export CSV</button>
-      <label>Restore a backup<input type="file" accept=".json" onChange={async e => { try { restore(JSON.parse(await e.target.files[0].text())); say('Restored.'); } catch { say('That file is not a valid backup.'); } }} /></label></section>
+    <section className="files"><h2>Files</h2>
+      <h3>Backup</h3><p>A full copy you can restore later.</p>
+      <button className="main" onClick={() => download(`reading-backup-${today()}.json`, JSON.stringify(data))}>Download backup</button>
+      <h3>Export</h3><p>A spreadsheet list of your books.</p>
+      <button onClick={csv}>Export CSV</button>
+      <h3>Restore</h3><p>Choose a .json backup to merge it in.</p>
+      <input type="file" accept=".json" aria-label="Restore a backup" onChange={async e => { try { restore(JSON.parse(await e.target.files[0].text())); say('Restored.'); } catch { say('That file is not a valid backup.'); } }} />
+    </section>
   </>;
 }
