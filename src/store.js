@@ -9,8 +9,21 @@ export function merge(books, list) {
   return out;
 }
 
+const DEFAULTS = { books: {}, goal: 12, theme: 'system', accent: '#0f6b62', settingsAt: 0,
+  types: ['Book', 'Technical', 'Web novel', 'Light novel', 'Self development', 'Manga', 'Manhwa', 'Comic', 'Fan fiction', 'Poetry', 'Biography', 'Research paper', 'Article', 'Audiobook'],
+  units: ['pages', 'chapters', 'volumes', 'issues', 'minutes', '%'] };
+
+// Combines a backup with what is here: newest book and newest settings win
+export function combineData(here, other) {
+  if (!other) return here;
+  const list = Array.isArray(other) ? other : Object.values(other.books);
+  const { books, ...settings } = other;
+  const newer = !Array.isArray(other) && other.settingsAt > here.settingsAt;
+  return { ...here, ...(newer ? settings : {}), books: merge(here.books, list) };
+}
+
 export function useLibrary() {
-  const [data, setData] = useState(() => JSON.parse(localStorage.getItem(KEY) || '{"books":{},"goal":12}'));
+  const [data, setData] = useState(() => ({ ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }));
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(data)), [data]);
   const save = book => setData(d => {
     const old = d.books[book.id];

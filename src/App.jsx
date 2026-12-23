@@ -1,13 +1,13 @@
-import { useState } from 'react';
-import { useLibrary, merge, today } from './store.js';
-import Sync from './Sync.jsx';
+import { useEffect, useState } from 'react';
+import { useLibrary, combineData, today } from './store.js';
+import Settings from './Settings.jsx';
+import Lock, { PIN_KEY } from './Lock.jsx';
 
-const TYPES = ['Book', 'Technical', 'Web novel', 'Light novel', 'Self development'];
 const STATUS = ['Reading', 'Want to read', 'Paused', 'Finished', 'Dropped'];
 const blank = { title: '', author: '', series: '', type: 'Book', status: 'Reading', unit: 'pages', at: '', total: '', rating: '', tags: '', notes: '' };
 const hue = s => [...s].reduce((n, c) => n + c.charCodeAt(0) * 7, 0) % 360;
 
-function Editor({ book, onSave, onDelete, onClose }) {
+function Editor({ types, units, book, onSave, onDelete, onClose }) {
   const [f, setF] = useState(book);
   const [sure, setSure] = useState(false);
   const bind = k => ({ value: f[k] ?? '', onChange: e => setF({ ...f, [k]: e.target.value }) });
@@ -20,8 +20,8 @@ function Editor({ book, onSave, onDelete, onClose }) {
   }}>
     <h2>{f.id ? 'Edit book' : 'Add a book'}</h2>
     {field('title', 'Title', { required: true })}{field('author', 'Author')}{field('series', 'Series')}
-    <div className="row">{pick('type', 'Type', TYPES)}{pick('status', 'Status', STATUS)}</div>
-    <div className="row">{pick('unit', 'Count in', ['pages', 'chapters', 'volumes'])}{field('at', 'I’m at', num)}{field('total', 'Total', num)}</div>
+    <div className="row">{pick('type', 'Category', [...new Set([f.type, ...types])])}{pick('status', 'Status', STATUS)}</div>
+    <div className="row">{pick('unit', 'Count in', [...new Set([f.unit, ...units])])}{field('at', 'I’m at', num)}{field('total', 'Total', num)}</div>
     {field('rating', 'Rating (1 to 5)', { ...num, max: 5 })}{field('tags', 'Tags, separated by commas')}
     <label>Notes<textarea rows="4" {...bind('notes')} /></label>
     <div className="row"><button className="main">Save book</button><button type="button" onClick={onClose}>Cancel</button>
@@ -35,7 +35,6 @@ export default function App() {
   const [editing, setEditing] = useState(null);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('Reading');
-  const [msg, say] = useState('');
   const year = today().slice(0, 4);
   const done = books.filter(b => b.finished?.startsWith(year)).length;
   const shown = books.filter(b => (q || filter === 'All' || b.status === filter) &&
@@ -45,24 +44,20 @@ export default function App() {
     const at = b.total ? Math.min(b.at + 1, b.total) : b.at + 1;
     save({ ...b, at, status: b.total && at === b.total ? 'Finished' : 'Reading' });
   };
-  const backup = () => {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' }));
-    Object.assign(document.createElement('a'), { href: url, download: `reading-backup-${today()}.json` }).click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-  const restore = async e => {
-    try {
-      const s = JSON.parse(await e.target.files[0].text());
-      const list = Array.isArray(s) ? s : Object.values(s.books);
-      setData(d => ({ ...d, books: merge(d.books, list) })); say('Backup restored.');
-    } catch { say('That file is not a valid backup.'); }
-  };
+  const [locked, setLocked] = useState(() => !!localStorage.getItem(PIN_KEY));
+  const set = change => setData(d => ({ ...d, ...change, settingsAt: Date.now() }));
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.theme = data.theme;
+    root.style.setProperty('--acc', data.accent);
+  }, [data.theme, data.accent]);
+  if (locked) return <Lock onOpen={() => setLocked(false)} />;
 
-  if (editing) return <main><Editor book={editing} onClose={() => setEditing(null)}
+  if (editing) return <main><Editor types={data.types} units={data.units} book={editing} onClose={() => setEditing(null)}
     onSave={b => { save(b); setEditing(null); }} onDelete={id => { remove(id); setEditing(null); }} /></main>;
 
   return <main>
-    <header><h1>Reading ledger</h1><p>{done} of {data.goal} books finished in {year}</p><progress max={data.goal || 1} value={done} /></header>
+    <header><h1><img src="./logo.svg" alt="" width="34" />Reading ledger</h1><p>{done} of {data.goal} books finished in {year}</p><progress max={data.goal || 1} value={done} /></header>
     {tab === 'Library' && <>
       <input placeholder="Search your library" value={q} onChange={e => setQ(e.target.value)} />
       <div className="chips">{['All', ...STATUS].map(s => <button key={s} className={s === filter ? 'main' : ''} onClick={() => setFilter(s)}>{s}</button>)}</div>
@@ -76,18 +71,14 @@ export default function App() {
         </div>
         <button aria-label={`Add one to ${b.title}`} onClick={() => step(b)}>+1</button>
       </article>)}
-      <button className="fab main" aria-label="Add a book" onClick={() => setEditing(blank)}>+</button>
+      <button className="fab main" aria-label="Add a book" onClick={() => setEditing({ ...blank, type: data.types[0], unit: data.units[0] })}>+</button>
     </>}
     {tab === 'Stats' && <>
-      <label>Yearly goal<input type="number" min="0" value={data.goal} onChange={e => setData({ ...data, goal: +e.target.value })} /></label>
       {STATUS.map(s => <p key={s} className="stat"><span>{s}</span><b>{books.filter(b => b.status === s).length}</b></p>)}
-      <h2>By type</h2>{TYPES.map(t => <p key={t} className="stat"><span>{t}</span><b>{books.filter(b => b.type === t).length}</b></p>)}
+      <h2>By type</h2>{[...new Set(books.map(b => b.type))].map(t => <p key={t} className="stat"><span>{t}</span><b>{books.filter(b => b.type === t).length}</b></p>)}
     </>}
-    {tab === 'Backup' && <>
-      <h2>Backup file</h2><button className="main" onClick={backup}>Download backup</button>
-      <label>Restore a backup<input type="file" accept=".json" onChange={restore} /></label>
-      <h2>Sync</h2><Sync data={data} setData={setData} say={say} /><p role="status">{msg}</p>
-    </>}
-    <nav>{['Library', 'Stats', 'Backup'].map(t => <button key={t} aria-current={t === tab} onClick={() => setTab(t)}>{t}</button>)}</nav>
+    {tab === 'Settings' && <Settings data={data} set={set} restore={o => setData(d => combineData(d, o))}
+      combine={remote => { const merged = combineData(data, remote); setData(d => combineData(d, remote)); return merged; }} />}
+    <nav>{['Library', 'Stats', 'Settings'].map(t => <button key={t} aria-current={t === tab} onClick={() => setTab(t)}>{t}</button>)}</nav>
   </main>;
 }
