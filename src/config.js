@@ -1,2 +1,2 @@
-// Blank = data stays on this device. See README for sync.
-export const CONFIG = { url: '', key: '' };
+export const GOOGLE_CLIENT_ID =
+  "926300188902-s0od2vre9kkv71vr8teu84nq5j7gf6qj.apps.googleusercontent.com";
