@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { today } from './store.js';
-import { driveSync } from './drive.js';
+import { startSync } from './drive.js';
 import Install from './Install.jsx';
 import { PIN_KEY, hashPin } from './Lock.jsx';
 const ACCENTS = ['#3b5bb5', '#0f6b62', '#8a3f8f', '#a8481f', '#b3364f'];
@@ -14,7 +14,7 @@ function ListEditor({ label, items, onChange }) {
     </form></section>;
 }
 
-export default function Settings({ user, signOut, data, set, combine, restore }) {
+export default function Settings({ user, signOut, data, set, note, restore }) {
   const [msg, say] = useState('');
   const [pin, setPin] = useState('');
   const download = (name, text) => {
@@ -32,7 +32,8 @@ export default function Settings({ user, signOut, data, set, combine, restore })
     <section><h2>Account</h2><p>{user}</p><button onClick={signOut}>Sign out</button></section>
     <Install />
     <section><h2>Google Drive backup</h2>
-      <button className="main" onClick={() => { say('Connecting…'); driveSync(combine).then(() => say('Backed up and synced at ' + new Date().toLocaleTimeString()), e => say(e.message)); }}>Sign in and sync</button></section>
+      <button className="main" onClick={() => startSync(user)}>Sign in and sync</button>
+      <p role="status">{note}</p></section>
     <section><h2>Appearance</h2>
       <label>Theme<select value={data.theme} onChange={e => set({ theme: e.target.value })}><option value="system">Match device</option><option value="light">Light</option><option value="dark">Dark</option><option value="sepia">Sepia</option></select></label>
       <div className="row">{ACCENTS.map(c => <button key={c} className="swatch" style={{ background: c }} aria-label={`Accent ${c}`} aria-pressed={data.accent === c} onClick={() => set({ accent: c })} />)}</div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useLibrary, combineData, today } from './store.js';
+import { driveSync, returned } from './drive.js';
 import Login, { USER_KEY } from './Login.jsx';
 import Settings from './Settings.jsx';
 import Lock, { PIN_KEY } from './Lock.jsx';
@@ -32,7 +33,7 @@ function Editor({ types, units, book, onSave, onDelete, onClose }) {
 
 export default function App() {
   const { data, setData, save, remove, books } = useLibrary();
-  const [tab, setTab] = useState('Library');
+  const [tab, setTab] = useState(returned ? 'Settings' : 'Library');
   const [editing, setEditing] = useState(null);
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState('Reading');
@@ -54,6 +55,15 @@ export default function App() {
   }, [data.theme, data.accent]);
   const [user, setUser] = useState(() => localStorage.getItem(USER_KEY));
   const signOut = () => { localStorage.removeItem(USER_KEY); setUser(null); };
+  const [note, setNote] = useState(returned ? 'Syncing…' : '');
+  const combine = remote => { const merged = combineData(data, remote); setData(d => combineData(d, remote)); return merged; };
+  useEffect(() => {
+    if (!returned) return;
+    if (!returned.token) return setNote('Google did not allow the sync: ' + returned.error);
+    driveSync(returned.token, combine).then(
+      () => setNote('Backed up and synced at ' + new Date().toLocaleTimeString()),
+      e => setNote('Sync failed: ' + e.message));
+  }, []);
   if (!user) return <Login onLogin={setUser} />;
   if (locked) return <Lock onOpen={() => setLocked(false)} />;
 
@@ -82,7 +92,7 @@ export default function App() {
       <h2>By type</h2>{[...new Set(books.map(b => b.type))].map(t => <p key={t} className="stat"><span>{t}</span><b>{books.filter(b => b.type === t).length}</b></p>)}
     </>}
     {tab === 'Settings' && <Settings user={user} signOut={signOut} data={data} set={set} restore={o => setData(d => combineData(d, o))}
-      combine={remote => { const merged = combineData(data, remote); setData(d => combineData(d, remote)); return merged; }} />}
+      note={note} />}
     <nav>{['Library', 'Stats', 'Settings'].map(t => <button key={t} aria-current={t === tab} onClick={() => setTab(t)}>{t}</button>)}</nav>
   </main>;
 }

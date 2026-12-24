@@ -14,9 +14,28 @@ export function signIn(scope = 'https://www.googleapis.com/auth/drive.file') {
   });
 }
 
+// Sync leaves for Google in this tab and comes back with a short-lived token
+export function startSync(email) {
+  if (!GOOGLE_CLIENT_ID) return alert('Add your Google client ID in src/config.js.');
+  const state = crypto.randomUUID();
+  localStorage.setItem('reading-ledger-state', state);
+  location.assign('https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID, redirect_uri: location.origin + '/', response_type: 'token',
+    scope: 'https://www.googleapis.com/auth/drive.file', state, login_hint: email || '',
+  }));
+}
+
+function readReturn() {
+  const p = new URLSearchParams(location.hash.slice(1));
+  if (!p.has('state') || p.get('state') !== localStorage.getItem('reading-ledger-state')) return null;
+  localStorage.removeItem('reading-ledger-state');
+  history.replaceState(null, '', location.pathname);
+  return { token: p.get('access_token'), error: p.get('error') };
+}
+export const returned = readReturn();
+
 // Reads the Drive copy, combines it with this device, then writes the result back
-export async function driveSync(combine) {
-  const token = await signIn();
+export async function driveSync(token, combine) {
   const call = async (url, options = {}) => {
     const r = await fetch('https://www.googleapis.com/' + url, { ...options, headers: { Authorization: 'Bearer ' + token, ...options.headers } });
     if (!r.ok) throw new Error('Google Drive error ' + r.status);
